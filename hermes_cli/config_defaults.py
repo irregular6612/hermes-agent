@@ -126,11 +126,11 @@ DEFAULT_CONFIG: dict[str, Any] = {
         # visible "retrying automatically" countdown instead of ending the turn. Esc/interrupt stops
         # the wait; auth/format/billing/policy errors never enter. 0 disables.
         "auto_recovery_cycles": 5,
-        # Seconds the Codex/Responses stream may keep reading after its terminal frame so the relay
-        # finalizer can run. Relays that never close the SSE socket after response.completed would
-        # otherwise wedge the turn until the idle watchdog discards the already-billed response
-        # (#103864). 0 skips the drain. Well-behaved endpoints close immediately and never wait this long.
+        # Seconds the Codex/Responses stream may keep reading after its terminal frame so the relay finalizer
+        # can run; a relay that never closes SSE after response.completed would otherwise wedge the turn until
+        # the idle watchdog discards the already-billed response (#103864). 0 skips the drain.
         "stream_drain_timeout": 2.0,
+        "codex_turn_timeout": 600,  # s per codex app-server turn (a kanban worker's whole run); <= 0 means 600
         # Empty-response retry guard. Empty retries re-send the full input at full price; this stops
         # re-billing deterministic empties (unsignaled refusals, zero output tokens) while failing
         # open on ambiguous evidence (missing usage, any tokens, model/provider change).

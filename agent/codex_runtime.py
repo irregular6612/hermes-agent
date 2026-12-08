@@ -52,6 +52,27 @@ def _stream_drain_timeout() -> float:
     return _DEFAULT_STREAM_DRAIN_TIMEOUT
 
 
+_DEFAULT_CODEX_TURN_TIMEOUT = 600.0
+
+
+def _codex_turn_timeout() -> float:
+    """``agent.codex_turn_timeout`` (seconds) — wall-clock deadline for one ``codex app-server`` turn.
+
+    A kanban worker is a single turn, so this is also its whole run budget: at 600s the turn is cut
+    before the worker's terminal kanban call and counted as a protocol violation. Non-positive or
+    non-numeric values fall back to the default; the deadline is the wedge detector, never disable it.
+    """
+    try:
+        from hermes_cli.config import load_config_readonly
+        agent_cfg = load_config_readonly().get("agent")
+        value = agent_cfg.get("codex_turn_timeout") if isinstance(agent_cfg, dict) else None
+        if isinstance(value, (int, float)) and not isinstance(value, bool) and value > 0:
+            return float(value)
+    except Exception:
+        logger.debug("agent.codex_turn_timeout unreadable; using %ss", _DEFAULT_CODEX_TURN_TIMEOUT, exc_info=True)
+    return _DEFAULT_CODEX_TURN_TIMEOUT
+
+
 def _call_guarded(fn: Callable | None, fail_msg: str, *fail_args: Any, args: tuple = (), kwargs: dict | None = None):
     """Invoke an optional display/debug callback; a buggy hook must never tear down the turn."""
     if fn is None:
@@ -812,7 +833,7 @@ def run_codex_app_server_turn(agent, *, user_message: str, original_user_message
         turn = agent._codex_session.run_turn(
             user_input=user_message,
             model=wire_model, reasoning_effort=_codex_turn_effort(agent, wire_model),
-            service_tier=_codex_turn_service_tier(agent))
+            service_tier=_codex_turn_service_tier(agent), turn_timeout=_codex_turn_timeout())
     except Exception as exc:
         logger.exception("codex app-server turn failed")
         _close_codex_session(agent)
