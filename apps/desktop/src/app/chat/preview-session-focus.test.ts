@@ -16,7 +16,7 @@ import {
   watchContributedPanes
 } from '@/components/pane-shell/tree/store'
 import { registry } from '@/contrib/registry'
-import { $previewTabs, $visiblePreviewTabs, openPreview } from '@/store/preview'
+import { $previewTabs, $visiblePreviewTabs, openPreview, openUrlInNewBrowserTab } from '@/store/preview'
 import { $selectedStoredSessionId } from '@/store/session'
 import { $focusedStoredSessionId } from '@/store/session-focus'
 import { $sessionTiles } from '@/store/session-states'
@@ -108,4 +108,38 @@ it('keeps chat ownership when a session-owned preview settles in the side panel'
   } finally {
     stop()
   }
+})
+
+const pluginPane = 'plugin-workspace:example'
+
+it.each(['click', 'menu'])('keeps the plugin workspace visible when opening a URL via %s', via => {
+  for (const id of ['workspace', pluginPane]) {
+    registry.register({ area: 'panes', data: { placement: 'main' }, id, render: () => null, title: id })
+  }
+  declareDefaultTree(group(['workspace'], { active: 'workspace', id: 'main' }))
+  $selectedStoredSessionId.set('primary')
+  $sessionTiles.set([{ storedSessionId: 'previous' }])
+  $layoutTree.set(
+    group(['workspace', 'session-tile:previous', pluginPane], { active: 'session-tile:previous', id: 'main' })
+  )
+  noteActiveTreeGroup('main')
+  activateTreePane('main', pluginPane)
+  expect($focusedStoredSessionId.get()).toBe('previous')
+  const url = 'https://example.org/'
+
+  if (via === 'menu') {
+    openUrlInNewBrowserTab(url, 'Browser')
+  } else {
+    openPreview({ kind: 'url', label: 'Browser', source: url, url })
+  }
+
+  const tree = $layoutTree.get()!
+  const browser = `preview-tile:${$previewTabs.get()[0]!.id}`
+
+  expect(findGroupOfPane(tree, browser)?.active).toBe(browser)
+  expect(findGroupOfPane(tree, 'workspace')?.active).toBe(pluginPane)
+  expect($focusedStoredSessionId.get()).toBe('previous')
+  openPreview({ kind: 'url', label: 'Again', source: url, url })
+  expect(findGroupOfPane($layoutTree.get()!, 'workspace')?.active).toBe(pluginPane)
+  expect($previewTabs.get()).toHaveLength(1)
 })
